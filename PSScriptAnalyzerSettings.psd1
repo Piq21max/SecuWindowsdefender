@@ -5,6 +5,9 @@
         'PSAvoidUsingWriteHost'
         # La simulation (-WhatIf) est gérée par le script lui-même, pas par chaque fonction
         'PSUseShouldProcessForStateChangingFunctions'
+        'PSShouldProcess'
+        # « Antivirus » est pris à tort pour un pluriel anglais
+        'PSUseSingularNouns'
     )
     Rules        = @{
         PSUseCompatibleSyntax = @{
