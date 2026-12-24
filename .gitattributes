@@ -1,0 +1,2 @@
+# Windows PowerShell 5.1 : fins de ligne Windows (le fichier est en UTF-8 avec BOM)
+*.ps1 text eol=crlf
