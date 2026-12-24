@@ -9,6 +9,10 @@ BeforeAll {
     $Banc = @{}
     $Banc.Cible = Join-Path (Split-Path -Path $PSScriptRoot -Parent) 'Set-DefenderHardening.ps1'
     $Banc.VraiProgramData = $env:ProgramData
+    $Banc.Nombres = @{
+        Advanced = 2; SendSafeSamples = 1; SendAllSamples = 3; High = 2; HighPlus = 4; ZeroTolerance = 6
+        Enabled = 1; AuditMode = 2
+    }
 
     # Lance le script et renvoie son code retour
     function Invoke-Cible {
@@ -68,7 +72,8 @@ Describe 'Set-DefenderHardening.ps1' {
             foreach ($nom in @($PesterBoundParameters.Keys)) {
                 if ($Banc.Mp.Contains($nom) -and $Banc.Refuses -notcontains $nom) {
                     $valeur = $PesterBoundParameters[$nom]
-                    if ($valeur -is [enum]) { $valeur = [int]$valeur }
+                    # Windows rend un nombre, quel que soit le nom reçu
+                    if ($Banc.Nombres.ContainsKey("$valeur")) { $valeur = $Banc.Nombres["$valeur"] }
                     $Banc.Mp[$nom] = $valeur
                 }
             }
@@ -187,7 +192,7 @@ Describe 'Set-DefenderHardening.ps1' {
         It 'signale une connexion au cloud en échec sans s''arrêter' {
             Mock Start-Process { [pscustomobject]@{ ExitCode = 1 } }
             $avertissements = & $Banc.Cible -Unattended 3>&1 6> $null | Out-String
-            $avertissements | Should -Match 'cloud'
+            $avertissements | Should -Match 'Connexion au cloud Defender en échec'
         }
     }
 

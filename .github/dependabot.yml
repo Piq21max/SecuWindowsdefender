@@ -1,0 +1,15 @@
+# Dependabot : propose chaque semaine une demande de fusion quand une action GitHub
+# utilisée par les workflows a une nouvelle version. Le script n'a pas de dépendance ;
+# Pester et PSScriptAnalyzer, figés dans les workflows, sont à mettre à jour à la main.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    commit-message:
+      prefix: "CI"
+    groups:
+      actions-github:          # une seule demande pour toutes les actions à jour
+        patterns: ["*"]

@@ -1,0 +1,74 @@
+# Code scanning (onglet Security and quality du dépôt) : deux analyses dont les
+# résultats deviennent des alertes suivies dans le temps (ouvertes, corrigées, ignorées).
+#  - PSScriptAnalyzer : erreurs et mauvaises pratiques des scripts PowerShell ;
+#  - CodeQL : sécurité et qualité des workflows GitHub Actions eux-mêmes
+#    (CodeQL ne sait pas analyser PowerShell, d'où PSScriptAnalyzer).
+# Actions épinglées par empreinte de commit (version en commentaire) : une étiquette
+# déplacée ne peut pas changer le code exécuté ; Dependabot les met à jour.
+name: Code scanning
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "17 6 * * 1"    # chaque lundi à 06:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  psscriptanalyzer:
+    name: PSScriptAnalyzer vers Code scanning
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      security-events: write     # envoi des résultats à Code scanning
+    env:
+      ANALYZER_VERSION: 1.25.0
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Analyse et conversion au format SARIF
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Install-Module PSScriptAnalyzer -RequiredVersion $env:ANALYZER_VERSION -Scope CurrentUser -Force
+          ./.github/scripts/psscriptanalyzer_sarif.ps1 -Sortie "$env:RUNNER_TEMP/psscriptanalyzer.sarif"
+
+      - name: Envoi vers Code scanning
+        # Les demandes de fusion venant d'une copie (fork) n'ont pas le droit d'envoyer
+        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          sarif_file: ${{ runner.temp }}/psscriptanalyzer.sarif
+          category: psscriptanalyzer
+
+  codeql:
+    name: CodeQL (workflows GitHub Actions)
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Préparer CodeQL
+        uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          languages: actions
+          queries: security-and-quality
+
+      - name: Analyser et envoyer les résultats
+        uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          category: "/language:actions"

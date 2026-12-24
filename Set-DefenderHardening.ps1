@@ -655,7 +655,8 @@ if (-not $status.RealTimeProtectionEnabled) { Write-Warning 'La protection en te
 if ($status.AntivirusSignatureAge -gt 1)    { Write-Warning "Les signatures datent de $($status.AntivirusSignatureAge) jours : lancer Windows Update." }
 
 Write-Host 'Test de la connexion au cloud Defender :'
-& (Get-MpCmdRun) -ValidateMapsConnection | Out-Host
+try { Invoke-Tool (Get-MpCmdRun) '-ValidateMapsConnection' }
+catch { Write-Warning "Connexion au cloud Defender en échec, l'analyse cloud ne protège pas ce poste : $($_.Exception.Message)" }
 
 $needReboot = $report | Where-Object { $_.Resultat -eq 'Appliqué' -and $_.Reglage -match '^(ASLR|VBS|Intégrité|Moteur|Fichiers)' }
 if ($needReboot) {

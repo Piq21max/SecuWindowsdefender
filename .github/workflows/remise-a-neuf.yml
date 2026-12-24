@@ -1,0 +1,44 @@
+# Essai réel de la remise à neuf complète de Defender (DISM, SFC, moteur, signatures,
+# exclusions) sur une machine jetable. Long : lancé seulement quand le script change,
+# une fois par mois, ou à la main depuis l'onglet Actions.
+# Actions épinglées par empreinte de commit (version en commentaire).
+name: Remise à neuf
+
+on:
+  push:
+    paths:
+      - Set-DefenderHardening.ps1
+      - tests/real-windows.ps1
+      - .github/workflows/remise-a-neuf.yml
+  schedule:
+    - cron: "23 4 2 * *"    # le 2 du mois à 04:23 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: remise-a-neuf-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  essai-reel:
+    name: Remise à neuf (${{ matrix.os }}, ${{ matrix.shell }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-11-arm, shell: powershell }
+          - { os: windows-2025, shell: powershell }
+    defaults:
+      run:
+        shell: ${{ matrix.shell }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Simulation, remise à neuf et durcissement, second passage
+        run: ./tests/real-windows.ps1 -Repair
