@@ -1,0 +1,92 @@
+# Vérification automatique du script à chaque envoi (push) et demande de fusion.
+#  - simulation  : PSScriptAnalyzer puis banc de test Pester, sur un poste factice ;
+#  - essai-reel  : le script est vraiment exécuté sur des machines jetables de GitHub
+#    (Windows 11 et Windows Server), puis relancé pour vérifier qu'il ne change plus rien.
+# Les deux tournent avec Windows PowerShell 5.1 et PowerShell 7.
+# Actions épinglées par empreinte de commit (version en commentaire) : une étiquette
+# déplacée ne peut pas changer le code exécuté ; Dependabot les met à jour.
+name: Tests
+
+on:
+  push:
+  pull_request:
+  schedule:
+    - cron: "41 5 * * 1"    # chaque lundi à 05:41 UTC (Windows et Defender évoluent)
+  workflow_dispatch:        # lancement manuel depuis l'onglet Actions
+
+permissions:
+  contents: read
+
+concurrency:                # un nouvel envoi annule la vérification devenue inutile
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  simulation:
+    name: Simulation (${{ matrix.os }}, ${{ matrix.shell }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, windows-11-arm]
+        shell: [powershell, pwsh]
+    defaults:
+      run:
+        shell: ${{ matrix.shell }}
+    env:
+      PESTER_VERSION: 6.3.0
+      ANALYZER_VERSION: 1.25.0
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Installer Pester et PSScriptAnalyzer (versions figées)
+        run: |
+          $ErrorActionPreference = 'Stop'
+          [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+          Install-Module Pester -RequiredVersion $env:PESTER_VERSION -Scope CurrentUser -Force -SkipPublisherCheck
+          Install-Module PSScriptAnalyzer -RequiredVersion $env:ANALYZER_VERSION -Scope CurrentUser -Force
+          $PSVersionTable.PSVersion.ToString()
+
+      - name: Analyse PSScriptAnalyzer
+        run: |
+          Import-Module PSScriptAnalyzer -RequiredVersion $env:ANALYZER_VERSION
+          $alertes = Invoke-ScriptAnalyzer -Path . -Recurse -Settings ./PSScriptAnalyzerSettings.psd1
+          $alertes | ForEach-Object { Write-Host "::error file=$($_.ScriptName),line=$($_.Line)::$($_.RuleName) : $($_.Message)" }
+          if ($alertes) { exit 1 }
+
+      - name: Banc de test Pester
+        if: always()
+        run: |
+          Import-Module Pester -RequiredVersion $env:PESTER_VERSION
+          $reglages = New-PesterConfiguration
+          $reglages.Run.Path = './tests'
+          $reglages.Run.Exit = $true
+          $reglages.Output.Verbosity = 'Detailed'
+          Invoke-Pester -Configuration $reglages
+
+  essai-reel:
+    name: Essai réel (${{ matrix.os }}, ${{ matrix.shell }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-11-arm, shell: powershell }
+          - { os: windows-2025, shell: pwsh }
+    defaults:
+      run:
+        shell: ${{ matrix.shell }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: État de Defender au départ
+        run: Get-MpComputerStatus | Format-List AM*, *Enabled, IsTamperProtected, IsVirtualMachine
+
+      - name: Simulation, application, second passage
+        run: ./tests/real-windows.ps1
