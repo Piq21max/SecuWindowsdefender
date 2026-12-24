@@ -1,11 +1,17 @@
 # SecuWindowsdefender
 
+[![Tests](https://github.com/Piq21max/SecuWindowsdefender/actions/workflows/tests.yml/badge.svg)](https://github.com/Piq21max/SecuWindowsdefender/actions/workflows/tests.yml)
+[![Remise à neuf](https://github.com/Piq21max/SecuWindowsdefender/actions/workflows/remise-a-neuf.yml/badge.svg)](https://github.com/Piq21max/SecuWindowsdefender/actions/workflows/remise-a-neuf.yml)
+[![Code scanning](https://github.com/Piq21max/SecuWindowsdefender/actions/workflows/code-scanning.yml/badge.svg)](https://github.com/Piq21max/SecuWindowsdefender/actions/workflows/code-scanning.yml)
+
 `Set-DefenderHardening.ps1`, script PowerShell pour Windows 10 et 11 : il retire les autres antivirus, remet Defender à neuf, puis durcit le poste
 (Defender, SmartScreen, ASLR, intégrité de la mémoire), à partir de l'[article NeoTeo](https://www.neoteo.com/fr/comment-ameliorer-windows-defender-astuces-pour-optimiser-la-securite-sous-windows)
 et de la documentation Microsoft.
 
-> **État : non testé.** Le script a été relu face à la documentation Microsoft, mais pas exécuté sous Windows.
-> Commencer par `-WhatIf`, puis par un poste de test avec une sauvegarde récente.
+> **État : essayé sur des machines jetables, pas encore sur un poste d'utilisateur.** À chaque modification,
+> GitHub exécute le script sous Windows 11 (ARM) et Windows Server 2025. Restent à valider sur une machine
+> virtuelle : la désinstallation d'un vrai antivirus et le redémarrage après les choix stricts
+> ([détail](tests/README.md#ce-qui-nest-pas-couvert)). Commencer par `-WhatIf`.
 
 ## Utilisation
 
@@ -56,7 +62,8 @@ Defender fait partie de Windows 10 et 11 : il ne peut pas être désinstallé, d
 1. répare les fichiers de Windows (DISM, puis SFC) ;
 2. supprime les valeurs de registre qui désactivent Defender ;
 3. ramène le moteur à la version livrée avec Windows ;
-4. supprime puis retélécharge les signatures, seulement si le téléchargement fonctionne ;
+4. supprime puis retélécharge les signatures, seulement si le téléchargement fonctionne. Si la protection contre
+   les falsifications est active, Windows interdit cette suppression : elles sont alors seulement mises à jour ;
 5. sauvegarde puis supprime les exclusions (`exclusions-*.json`) ;
 6. rétablit les analyses et les actions par défaut, et réinitialise l'application Sécurité Windows.
 
@@ -84,9 +91,9 @@ Microsoft ne permet pas de l'activer en PowerShell. Le script ouvre donc la page
 attend que l'interrupteur soit activé, puis vérifie le résultat. Avec `-Unattended`, il la signale seulement.
 Sur un parc, elle s'active par Intune ou par le portail Defender.
 
-Si elle est **déjà active**, Windows peut ignorer certains réglages, dont le niveau d'analyse cloud : le bilan
-affiche alors `Ignoré`. Sur un poste personnel, la désactiver dans Sécurité Windows, relancer le script,
-puis la réactiver. Sur un poste géré, passer par l'équipe qui administre Intune ou les GPO.
+Si elle est **déjà active**, les réglages du menu passent quand même (vérifié sous Windows 11), mais Windows peut
+en refuser d'autres selon sa version : le bilan affiche alors `Ignoré`. Sur un poste géré, voir avec l'équipe qui
+administre Intune ou les GPO.
 
 ## Risques des choix stricts
 
@@ -174,6 +181,11 @@ reg add "HKLM\SYSTEM\CurrentControlSet\Control\DeviceGuard\Scenarios\HypervisorE
 - [SmartScreen Windows](https://learn.microsoft.com/windows/client-management/mdm/policy-csp-smartscreen)
 - [SmartScreen Edge](https://learn.microsoft.com/deployedge/microsoft-edge-policies/smartscreenenabled)
 - [Git et ASLR obligatoire](https://gitforwindows.org/why-git-for-windows-does-not-work-with-mandatory-address-space-layout-randomization)
+
+## Sécurité et tests
+
+- Signaler une faille, précautions prises par le script : [SECURITY.md](SECURITY.md)
+- Banc de test, essais réels et limites : [tests/](tests/README.md)
 
 ## Licence
 

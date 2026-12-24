@@ -45,6 +45,7 @@ function Get-DernierRapport {
 function Get-Empreinte { Get-MpPreference | Select-Object -Property * -ExcludeProperty Cim*, PSComputerName | ConvertTo-Json -Depth 3 }
 
 $avant = Get-Empreinte
+$depart = Get-MpComputerStatus
 $code  = Invoke-Passage 'Simulation' '-WhatIf', '-Unattended'
 Test-Attendu 'la simulation se termine normalement' ($code -eq 0)
 Test-Attendu 'la simulation ne modifie pas Defender' ($avant -eq (Get-Empreinte))
@@ -57,12 +58,19 @@ $erreurs | ForEach-Object { Write-Host "::warning::$($_.Reglage) : $($_.Resultat
 Test-Attendu 'aucun réglage en erreur ni ignoré' ($erreurs.Count -eq 0)
 Test-Attendu 'le redémarrage nécessaire est signalé (3010)' ($code -eq 3010)
 
-$mp = Get-MpPreference
+$mp   = Get-MpPreference
+$etat = Get-MpComputerStatus
+Test-Attendu 'Defender toujours actif' ($etat.AntivirusEnabled)
+Test-Attendu "signatures présentes ($($etat.AntivirusSignatureVersion))" ("$($etat.AntivirusSignatureVersion)" -notin '', '0.0.0.0')
+Test-Attendu 'protection en temps réel conservée' ($etat.RealTimeProtectionEnabled -or -not $depart.RealTimeProtectionEnabled)
 Test-Attendu 'analyse cloud au niveau 4' ($mp.CloudBlockLevel -eq 4)
 Test-Attendu 'accès contrôlé aux dossiers bloquant' ($mp.EnableControlledFolderAccess -eq 1)
 Test-Attendu 'applications indésirables bloquées' ($mp.PUAProtection -eq 1)
 Test-Attendu 'ASLR obligatoire actif' ("$((Get-ProcessMitigation -System).Aslr.ForceRelocateImages)" -eq 'ON')
-if ($Repair) { Test-Attendu 'exclusions supprimées' (-not $mp.ExclusionPath) }
+if ($Repair) {
+    Test-Attendu 'exclusions supprimées' (-not $mp.ExclusionPath)
+    Test-Attendu 'signatures récentes' ($etat.AntivirusSignatureAge -le 2)
+}
 
 Invoke-Passage 'Second passage' '-Unattended' | Out-Null
 $restes = @(Get-DernierRapport | Where-Object { $_.Resultat -ne 'Déjà conforme' })

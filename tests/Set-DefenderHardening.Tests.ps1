@@ -314,6 +314,7 @@ Describe 'Set-DefenderHardening.ps1' {
 
     Context 'Remise à neuf de Defender' {
         It 'répare Windows avant Defender, puis retélécharge les signatures' {
+            $Banc.Etat.IsTamperProtected = $false
             Invoke-Cible @{ Unattended = $true; DefenderRepair = 'Repair' } | Out-Null
             $Banc.Lances[0..5] | Should -Be @(
                 'dism.exe /Online /Cleanup-Image /RestoreHealth', 'sfc.exe /scannow', 'MpCmdRun.exe -ResetPlatform'
@@ -321,7 +322,14 @@ Describe 'Set-DefenderHardening.ps1' {
             )
         }
 
+        It 'met seulement à jour les signatures quand la protection contre les falsifications est active' {
+            Invoke-Cible @{ Unattended = $true; DefenderRepair = 'Repair' } | Should -Be 3010
+            $Banc.Lances | Should -Contain 'MpCmdRun.exe -SignatureUpdate'
+            $Banc.Lances -match 'RemoveDefinitions' | Should -BeNullOrEmpty
+        }
+
         It 'garde les signatures en place si le téléchargement échoue' {
+            $Banc.Etat.IsTamperProtected = $false
             $Banc.CodeSignatures = 2
             Invoke-Cible @{ Unattended = $true; DefenderRepair = 'Repair' } | Should -Be 1
             $Banc.Lances -match 'RemoveDefinitions' | Should -BeNullOrEmpty

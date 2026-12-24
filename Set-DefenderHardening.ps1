@@ -449,10 +449,17 @@ if ($choice.DefenderRepair -eq 'Repair') {
         Invoke-Tool (Get-MpCmdRun) '-ResetPlatform'
         Wait-Defender
     }
-    Invoke-Step 'Signatures : suppression et nouveau téléchargement' {
-        Invoke-Tool (Get-MpCmdRun) '-SignatureUpdate'    # en cas d'échec, on ne supprime rien
-        Invoke-Tool (Get-MpCmdRun) '-RemoveDefinitions', '-All'
-        Invoke-Tool (Get-MpCmdRun) '-SignatureUpdate'
+    $status = Get-DefenderStatus
+    if ($status -and $status.IsTamperProtected) {
+        # Windows interdit alors de supprimer les signatures : elles n'ont pas pu être altérées
+        Invoke-Step 'Signatures : mise à jour' { Invoke-Tool (Get-MpCmdRun) '-SignatureUpdate' }
+    }
+    else {
+        Invoke-Step 'Signatures : suppression et nouveau téléchargement' {
+            Invoke-Tool (Get-MpCmdRun) '-SignatureUpdate'    # en cas d'échec, on ne supprime rien
+            Invoke-Tool (Get-MpCmdRun) '-RemoveDefinitions', '-All'
+            Invoke-Tool (Get-MpCmdRun) '-SignatureUpdate'
+        }
     }
     if (-not $managed) {
         Invoke-Step 'Exclusions Defender : sauvegarde puis suppression' {
